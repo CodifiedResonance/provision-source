@@ -73,9 +73,22 @@ Signing in by email link needs the internet once. After that, the phone keeps it
 
 **The hub, honestly:** PowerSync replicates *from* one Postgres. A market-office box that keeps working with no internet means that box's Postgres is the main copy for the market and pushes up to the cloud, not the other way round. That's real infrastructure, so it should wait for a pilot. The rules above (appends, phone-made IDs, two clocks) are what keep it possible later without rebuilding the data model.
 
-## Open questions before Phase 1
+## Decisions (1 December 2026)
 
-1. **PowerSync Cloud or self-hosted?** Cloud is quicker to start. Self-hosting keeps the hub option open.
-2. **Payments:** pay at collection (works offline) or card up front (needs a network at checkout)?
-3. **How long can a phone stay offline?** The draft clock guard rejects events dated more than 14 days back.
-4. **Photos taken offline:** use PowerSync's attachments helper, which queues files on the phone and uploads them later, rather than the current direct upload.
+1. **PowerSync is self-hosted.** This keeps the market hub possible, at the cost of running the service ourselves.
+2. **Pay on collection.** No card step that needs a network. An order is a promise to collect and pay at the stall.
+3. **A phone can be offline for up to 14 days.** The clock guard rejects anything dated earlier.
+4. **The app uploads its own photos.** A photo waits in IndexedDB on the phone, linked to its event's ID, and uploads itself once that event has arrived. Retries are safe: the storage path and the evidence row both reuse the photo's own ID. This was built in Phase 0 and carries into Phase 1 unchanged, so the PowerSync attachments helper isn't needed.
+
+## Phase 0: done (1 December 2026)
+
+Shipped in `index.html` (version `1.5.0-offline-phase0`), service worker `v4.2.0`:
+
+- **Boots with no signal.** supabase-js is now in the repo (`vendor/`) and cached by the service worker. Before, it came from a CDN the service worker couldn't cache, so the app couldn't start offline.
+- **Opens from the phone.** If this phone knows the signed-in trader's stall, the app shows it at once (about 0.1 s, down from about 7 s offline) and checks the network in the background.
+- **Changes are self-contained.** Each change carries its own ID, the time it was tapped and a copy of the item. Sending removes each change only once it has arrived. A duplicate key means it arrived before, so it counts as done.
+- **Unsent changes are kept** through the date changing and through background refreshes. Refreshes used to clear the pending list, so edits could be lost even with signal.
+- **Sends by itself** when the signal returns, when the app comes back into view, and every minute while changes are waiting.
+- **Clear status:** "Offline · 3 waiting", "saved on this phone", and "needs attention" with the server's reason.
+
+Tested in Chrome against a mocked Supabase: cold start with no network; offline open and edit; the date changing; a failed send; the automatic send, which used the same ID on every attempt and the tap time; and a photo taken offline uploading by itself. No page errors.

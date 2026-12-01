@@ -1,4 +1,4 @@
-const CACHE = 'provision-source-live-v4.1.0';
+const CACHE = 'provision-source-live-v4.2.0';
 const APP_SHELL = [
   './',
   './index.html',
@@ -9,7 +9,8 @@ const APP_SHELL = [
   './icon-512-maskable.png',
   './apple-touch-icon.png',
   './favicon-48.png',
-  './provision-portal-source.jpg'
+  './provision-portal-source.jpg',
+  './vendor/supabase-js-2.120.0.js'
 ];
 
 self.addEventListener('install', event => {
