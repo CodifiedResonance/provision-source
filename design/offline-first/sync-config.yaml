@@ -1,0 +1,52 @@
+# PowerSync Sync Streams for Provision (sketch, not deployed)
+#
+# What each phone holds locally. PowerSync replicates with BYPASSRLS, so
+# these streams ARE the read-permission boundary for synced data: they must
+# never hand a phone more than Postgres RLS would.
+#
+# Every synced table needs a text `id`. source_member has a composite key,
+# so it gets a derived id.
+
+config:
+  edition: 3
+
+streams:
+
+  # Everyone: the food catalogue.
+  catalogue:
+    auto_subscribe: true
+    queries:
+      - SELECT id, slug, common_name, category, default_unit, aliases FROM food WHERE active = true
+
+  # Trader: everything about the stalls this user is a member of.
+  my_stalls:
+    auto_subscribe: true
+    queries:
+      - SELECT source_id || ':' || user_id AS id, source_id, user_id, member_role FROM source_member WHERE user_id = auth.user_id()
+      - SELECT source.* FROM source INNER JOIN source_member ON source_member.source_id = source.id WHERE source_member.user_id = auth.user_id()
+      - SELECT lot.* FROM lot INNER JOIN source_member ON source_member.source_id = lot.source_id WHERE source_member.user_id = auth.user_id()
+      # The ledger. The phone works out "what's on my stall" from this itself.
+      - SELECT provision_event.* FROM provision_event INNER JOIN source_member ON source_member.source_id = provision_event.source_id WHERE source_member.user_id = auth.user_id()
+      - SELECT current_offer.* FROM current_offer INNER JOIN source_member ON source_member.source_id = current_offer.source_id WHERE source_member.user_id = auth.user_id()
+      # Orders made to my stalls, and my decisions on them.
+      - SELECT claim.* FROM claim INNER JOIN source_member ON source_member.source_id = claim.source_id WHERE source_member.user_id = auth.user_id()
+      - SELECT claim_decision.* FROM claim_decision INNER JOIN source_member ON source_member.source_id = claim_decision.source_id WHERE source_member.user_id = auth.user_id()
+      - SELECT evidence.id, evidence.source_id, evidence.provision_event_id, evidence.evidence_type, evidence.is_public, evidence.status, evidence.storage_path, evidence.created_at FROM evidence INNER JOIN source_member ON source_member.source_id = evidence.source_id WHERE source_member.user_id = auth.user_id()
+
+  # Customer: my own orders and the outcome of each.
+  my_orders:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM claim WHERE claimant_user_id = auth.user_id()
+      - SELECT * FROM device_key WHERE user_id = auth.user_id()
+
+  # Customer (Kirkgate, later): what's on offer across active stalls.
+  # Small at market scale (~190 stalls). Subscribed on demand rather than
+  # automatically, so the trader app doesn't carry it. Customers who aren't
+  # signed in would use Supabase anonymous sign-in to get a token.
+  market_offers:
+    queries:
+      - SELECT current_offer.id, current_offer.source_id, current_offer.food_id, current_offer.state, current_offer.quantity, current_offer.unit, current_offer.price, current_offer.currency, current_offer.price_basis, current_offer.note, current_offer.valid_until, current_offer.updated_at, current_offer.reserved_quantity FROM current_offer INNER JOIN source ON source.id = current_offer.source_id WHERE current_offer.is_active = true AND source.active = true
+      - SELECT id, slug, name, source_type, locality, postcode, opening_hours, collection_notes, logo_path FROM source WHERE active = true
+      # Public keys, so stamps and order codes can be checked offline.
+      - SELECT id, user_id, source_id, public_key_jwk FROM device_key WHERE revoked_at IS NULL
