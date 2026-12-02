@@ -9,6 +9,7 @@ This repo is the single source of truth: the app, the database contract and the 
 | Path | What it is |
 | --- | --- |
 | `index.html`, `manifest.webmanifest`, `service-worker.js`, icons | **Provision Source**, the trader-facing PWA. Static, deployed from the repo root on GitHub Pages. |
+| (separate repo) [provision-consumer](https://github.com/CodifiedResonance/provision-consumer) | **Provision**, the shopper-facing PWA (formerly Food Freshness). Same database, same contract. |
 | `supabase/migrations/` | The database contract, applied in filename order. |
 | `archive/` | Retired code kept for reference. Not deployed. |
 
@@ -34,7 +35,7 @@ Browsing `current_offers`, `source_profiles`, `food` and `public_evidence` works
 
 ## Deploying
 
-- **App:** push to `main`; GitHub Pages serves the repo root. The deployed URL must be listed under Supabase → Authentication → URL configuration for magic-link sign-in. Bump `CACHE` in `service-worker.js` whenever `index.html` changes.
+- **Apps:** push to `main`; GitHub Pages serves each repo root. Supabase → Authentication → URL configuration: Site URL `https://codifiedresonance.github.io/provision-source/`; Redirect URLs `https://codifiedresonance.github.io/provision-source/**` and `https://codifiedresonance.github.io/provision-consumer/**`. Bump `CACHE` in `service-worker.js` whenever `index.html` changes.
 - **Database:** add a new file to `supabase/migrations/` and apply it. Never edit a migration that has already been applied.
 
 ## History
